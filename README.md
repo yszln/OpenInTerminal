@@ -5,6 +5,9 @@ in any folder of your project, from the right-click menu.
 
 Works with IntelliJ IDEA and Android Studio (IntelliJ Platform 2025.2 and later, build 252+).
 
+<img src="image\menu.png" width="400"/>
+<br/>
+<img src="image\cmd.png" width="500"/>
 ## Usage
 
 1. Right-click a file or folder in the Project view, or right-click in the editor.
