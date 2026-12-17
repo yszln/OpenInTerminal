@@ -1,0 +1,57 @@
+﻿<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
+<idea-plugin>
+    <!-- Unique identifier of the plugin. It should be FQN. It cannot be changed between the plugin versions. -->
+    <id>com.yszln.OpenInTerminal.OpenInTerminal</id>
+
+    <!-- Public plugin name should be written in Title Case.
+     Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-name -->
+    <name>OpenInTerminal</name>
+
+    <!-- A displayed Vendor name or Organization ID displayed on the Plugins Page. -->
+    <vendor url="https://github.com/yszln">yszln</vendor>
+
+    <!-- Description of the plugin displayed on the Plugin Page and IDE Plugin Manager.
+         Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-description -->
+    <description><![CDATA[
+        Right-click any file or folder in the project tree or editor to open a new cmd or PowerShell window
+        in that location and start a terminal AI agent such as Kiro CLI, Claude Code, Codex or Gemini CLI.
+        The selected files and folders can be passed to the agent as @path references, and this can be turned off.
+        Agents are configured in Settings | Tools | OpenInTerminal.
+        <br>Windows only. Compatible with IntelliJ IDEA and Android Studio.
+        ]]></description>
+
+    <!-- Product and plugin compatibility requirements.
+         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-compatibility.html -->
+    <depends>com.intellij.modules.platform</depends>
+
+    <!-- Extensions defined by the plugin.
+         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html -->
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- If the plugin is published on JetBrains Marketplace, errors reported by users are available on the plugin page.
+             See https://plugins.jetbrains.com/docs/marketplace/error-handler.html#developers-side for details. -->
+        <errorHandler implementation="com.intellij.diagnostic.JetBrainsMarketplaceErrorReportSubmitter"/>
+
+        <notificationGroup id="OpenInTerminal" displayType="BALLOON"/>
+
+        <applicationService serviceImplementation="com.yszln.openinterminal.OpenInTerminalSettings"/>
+
+        <applicationConfigurable parentId="tools"
+                                 instance="com.yszln.openinterminal.OpenInTerminalConfigurable"
+                                 id="com.yszln.openinterminal.settings"
+                                 displayName="OpenInTerminal"/>
+    </extensions>
+
+    <actions>
+        <group id="OpenInTerminal.AgentGroup"
+               class="com.yszln.openinterminal.OpenAgentActionGroup"
+               text="Open Agent in Terminal"
+               description="Open a terminal agent in the selected folder"
+               popup="true">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+        </group>
+    </actions>
+
+</idea-plugin>
+
