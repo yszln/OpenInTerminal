@@ -25,7 +25,8 @@ class OpenAgentActionGroup : ActionGroup() {
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isVisible = TerminalLauncher.isSupported() && selectedLocalFiles(e).isNotEmpty()
+        e.presentation.isVisible = TerminalLauncher.isSupported() &&
+            e.project?.basePath != null && selectedLocalFiles(e).isNotEmpty()
     }
 
     override fun getChildren(e: AnActionEvent?): Array<AnAction> {
@@ -41,13 +42,14 @@ class OpenAgentActionGroup : ActionGroup() {
     }
 }
 
-/** Opens one agent in a new cmd or PowerShell window, with the selection as @path references. */
+/** Opens one agent at the project root and optionally prefills the selected paths. */
 class OpenAgentAction(private val agent: AgentSpec) : AnAction(agent.name) {
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isEnabledAndVisible = TerminalLauncher.isSupported() && selectedLocalFiles(e).isNotEmpty()
+        e.presentation.isEnabledAndVisible = TerminalLauncher.isSupported() &&
+            e.project?.basePath != null && selectedLocalFiles(e).isNotEmpty()
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -60,22 +62,24 @@ class OpenAgentAction(private val agent: AgentSpec) : AnAction(agent.name) {
             return
         }
 
+        val projectRoot = project?.basePath
+        if (projectRoot == null) {
+            notify(project, "Cannot find the project root directory.", NotificationType.WARNING)
+            return
+        }
+
         val settings = OpenInTerminalSettings.getInstance().state
         val shell = if (settings.usePowerShell) ShellKind.POWERSHELL else ShellKind.CMD
 
-        // The session starts in the clicked folder, or in the folder that holds the clicked file.
-        val first = files.first()
-        val workDir = Paths.get(if (first.isDirectory) first.path else (first.parent ?: first).path)
-
-        val commandLine = AgentCommandBuilder.buildCommandLine(
+        val launch = AgentCommandBuilder.buildLaunch(
             template = agent.template,
             paths = files.map { Paths.get(it.path).toString() },
             includeSelection = settings.includeSelection,
-            shell = shell,
+            projectRoot = projectRoot,
         )
 
         try {
-            TerminalLauncher.launch(workDir, commandLine, shell)
+            TerminalLauncher.launch(launch, shell)
         } catch (ex: Exception) {
             notify(project, "Failed to open ${agent.name}: ${ex.message}", NotificationType.ERROR)
         }

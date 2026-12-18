@@ -2,11 +2,9 @@ package com.yszln.openinterminal
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.PersistentStateComponent
-import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 
-@Service(Service.Level.APP)
 @State(name = "OpenInTerminalSettings", storages = [Storage("OpenInTerminal.xml")])
 class OpenInTerminalSettings : PersistentStateComponent<OpenInTerminalSettings.Settings> {
 
@@ -14,7 +12,7 @@ class OpenInTerminalSettings : PersistentStateComponent<OpenInTerminalSettings.S
         /** false opens cmd.exe, true opens Windows PowerShell. */
         var usePowerShell: Boolean = false
 
-        /** When true, selected files and folders are passed to the agent as @path references. */
+        /** When true, selected files and folders except the project root prefill the agent input. */
         var includeSelection: Boolean = true
 
         /** Built-in agents the user has hidden from the menu. */

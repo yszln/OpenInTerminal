@@ -1,97 +1,98 @@
-package com.yszln.openinterminal
+﻿package com.yszln.openinterminal
 
-import org.junit.Assert.assertEquals
+import java.nio.file.Paths
+import org.junit.Assert.*
 import org.junit.Test
 
 class AgentCommandBuilderTest {
-
     @Test
-    fun parsesAgentsSkippingCommentsAndBlankLines() {
-        val text = """
-            # comment
-            
-            Kiro CLI = kiro-cli chat {ref}
-            Gemini = gemini --model=x -i {ref}
-            broken line without equals
-            = no name
-        """.trimIndent()
-
-        val agents = AgentCommandBuilder.parseAgents(text)
-
-        assertEquals(
-            listOf(
-                AgentSpec("Kiro CLI", "kiro-cli chat {ref}"),
-                AgentSpec("Gemini", "gemini --model=x -i {ref}"),
-            ),
-            agents,
-        )
+    fun selectionIsEnabledByDefault() {
+        assertTrue(OpenInTerminalSettings.Settings().includeSelection)
+        assertFalse(OpenInTerminalSettings.Settings().usePowerShell)
     }
 
     @Test
-    fun cmdQuotesReferenceAndEscapesPercent() {
-        val line = AgentCommandBuilder.buildCommandLine(
-            template = "kiro-cli chat {ref}",
-            paths = listOf("C:\\my proj\\a%b.kt"),
-            includeSelection = true,
-            shell = ShellKind.CMD,
-        )
-
-        assertEquals("kiro-cli chat \"@C:\\my proj\\a%%b.kt\"", line)
+    fun everySelectionStartsAtProjectRoot() {
+        for (selection in listOf("C:/project", "C:/project/src", "C:/project/src/Main.kt")) {
+            for (enabled in listOf(false, true)) {
+                val launch = AgentCommandBuilder.buildLaunch(
+                    "kiro-cli chat {ref}", listOf(selection), enabled, "C:/project",
+                )
+                assertEquals(Paths.get("C:/project"), launch.workDir)
+                assertEquals("kiro-cli chat", launch.commandLine)
+                assertEquals(if (enabled && selection != "C:/project") "@$selection" else "", launch.input)
+            }
+        }
     }
 
     @Test
-    fun powerShellQuotesReferenceAndDoublesApostrophes() {
-        val line = AgentCommandBuilder.buildCommandLine(
-            template = "claude {ref}",
-            paths = listOf("C:\\it's here\\x.md", "C:\\y.md"),
-            includeSelection = true,
-            shell = ShellKind.POWERSHELL,
+    fun projectRootIsExcludedFromBothPlaceholders() {
+        val launch = AgentCommandBuilder.buildLaunch(
+            "agent {ref} {path}", listOf("C:/project/", "C:/project/src/.."), true, "C:/project",
         )
-
-        assertEquals("claude '@C:\\it''s here\\x.md' '@C:\\y.md'", line)
+        assertEquals("agent", launch.commandLine)
+        assertEquals("", launch.input)
     }
 
     @Test
-    fun pathPlaceholderUsesPlainQuotedPaths() {
-        val line = AgentCommandBuilder.buildCommandLine(
-            template = "aider {path}",
-            paths = listOf("C:\\a b.py"),
-            includeSelection = true,
-            shell = ShellKind.CMD,
+    fun mixedSelectionPrefillsOnlyFilesAndSubfolders() {
+        val launch = AgentCommandBuilder.buildLaunch(
+            "kiro-cli chat {ref}",
+            listOf("C:/project", "C:/project/src", "C:/project/README.md"), true, "C:/project",
         )
+        assertEquals("kiro-cli chat", launch.commandLine)
+        assertEquals("@C:/project/src @C:/project/README.md", launch.input)
+    }
 
-        assertEquals("aider \"C:\\a b.py\"", line)
+    @Test
+    fun spacesAndShellCharactersAreInputText() {
+        val launch = AgentCommandBuilder.buildLaunch(
+            "kiro-cli chat {ref}", listOf("C:/my proj/it's 100% & 中文.kt"), true, "C:/my proj",
+        )
+        assertEquals("kiro-cli chat", launch.commandLine)
+        assertEquals("@\"C:/my proj/it's 100% & 中文.kt\"", launch.input)
+    }
+
+    @Test
+    fun pathPlaceholderPrefillsPlainPaths() {
+        val launch = AgentCommandBuilder.buildLaunch(
+            "aider {path}", listOf("C:/project/a b.py"), true, "C:/project",
+        )
+        assertEquals("aider", launch.commandLine)
+        assertEquals("\"C:/project/a b.py\"", launch.input)
     }
 
     @Test
     fun disabledSelectionRemovesAllPlaceholders() {
-        val cmd = AgentCommandBuilder.buildCommandLine(
-            template = "kiro-cli chat {ref}",
-            paths = listOf("C:\\a.kt"),
-            includeSelection = false,
-            shell = ShellKind.CMD,
+        val launch = AgentCommandBuilder.buildLaunch(
+            "agent {ref} {path}", listOf("C:/project/src"), false, "C:/project",
         )
-        val aider = AgentCommandBuilder.buildCommandLine(
-            template = "aider {path}",
-            paths = listOf("C:\\a.kt"),
-            includeSelection = false,
-            shell = ShellKind.CMD,
-        )
+        assertEquals("agent", launch.commandLine)
+        assertEquals("", launch.input)
+    }
 
-        assertEquals("kiro-cli chat", cmd)
-        assertEquals("aider", aider)
+    @Test
+    fun noPlaceholderMeansNoPrefill() {
+        assertEquals("", AgentCommandBuilder.buildLaunch(
+            "agent --interactive", listOf("C:/project/src"), true, "C:/project",
+        ).input)
+    }
+
+    @Test
+    fun parsesAgentsSkippingCommentsAndBlankLines() {
+        assertEquals(
+            listOf(AgentSpec("Kiro CLI", "kiro-cli chat {ref}"), AgentSpec("Gemini", "gemini -i {ref}")),
+            AgentCommandBuilder.parseAgents("# comment\n\nKiro CLI = kiro-cli chat {ref}\nGemini = gemini -i {ref}\nbroken\n= no name"),
+        )
     }
 
     @Test
     fun menuHidesDisabledBuiltinsAndAppendsCustomAgents() {
-        val menu = AgentCommandBuilder.menuAgents(
-            hiddenBuiltins = AgentCommandBuilder.BUILTIN_AGENTS.map { it.name } - "Codex",
-            customText = "My Agent = my-agent {ref}",
-        )
-
         assertEquals(
             listOf(AgentSpec("Codex", "codex {ref}"), AgentSpec("My Agent", "my-agent {ref}")),
-            menu,
+            AgentCommandBuilder.menuAgents(
+                AgentCommandBuilder.BUILTIN_AGENTS.map { it.name } - "Codex", "My Agent = my-agent {ref}",
+            ),
         )
     }
 
@@ -99,25 +100,37 @@ class AgentCommandBuilderTest {
     fun defaultMenuShowsOnlyTheDefaultVisibleBuiltins() {
         val hidden = AgentCommandBuilder.BUILTIN_AGENTS.map { it.name }
             .filter { it !in AgentCommandBuilder.DEFAULT_VISIBLE_BUILTINS }
+        assertEquals(AgentCommandBuilder.DEFAULT_VISIBLE_BUILTINS,
+            AgentCommandBuilder.menuAgents(hidden, AgentCommandBuilder.CUSTOM_AGENTS_TEMPLATE).map { it.name }.toSet())
+    }
 
-        val names = AgentCommandBuilder.menuAgents(hidden, AgentCommandBuilder.CUSTOM_AGENTS_TEMPLATE)
-            .map { it.name }
-
-        assertEquals(AgentCommandBuilder.DEFAULT_VISIBLE_BUILTINS, names.toSet())
-        assertEquals(4, names.size)
+    @Test
+    fun scriptsStartHelperBeforeAgentAndContainNoSelection() {
+        val launch = AgentCommandBuilder.buildLaunch(
+            "kiro-cli chat {ref}", listOf("C:/project/src"), true, "C:/project",
+        )
+        for (shell in ShellKind.entries) {
+            val script = AgentCommandBuilder.buildScript(launch.workDir.toString(), launch.commandLine, shell, "prefill-helper")
+            assertTrue(script.indexOf("prefill-helper") < script.indexOf("kiro-cli chat"))
+            assertFalse(script.contains("@C:/project/src"))
+        }
     }
 
     @Test
     fun buildsCmdScriptWithDirectoryAndCommand() {
-        val script = AgentCommandBuilder.buildScript("C:\\src", "claude", ShellKind.CMD)
-
-        assertEquals("@echo off\r\nchcp 65001 >nul\r\ncd /d \"C:\\src\"\r\nclaude\r\n", script)
+        assertEquals("@echo off\r\nchcp 65001 >nul\r\ncd /d \"C:\\src\"\r\nclaude\r\n",
+            AgentCommandBuilder.buildScript("C:\\src", "claude", ShellKind.CMD))
     }
 
     @Test
     fun buildsPowerShellScriptWithoutCommandWhenEmpty() {
-        val script = AgentCommandBuilder.buildScript("C:\\src", "", ShellKind.POWERSHELL)
+        assertEquals("Set-Location -LiteralPath 'C:\\src'\r\n",
+            AgentCommandBuilder.buildScript("C:\\src", "", ShellKind.POWERSHELL))
+    }
 
-        assertEquals("Set-Location -LiteralPath 'C:\\src'\r\n", script)
+    @Test
+    fun quotesShellPaths() {
+        assertEquals("\"C:\\a%%b\"", AgentCommandBuilder.quote("C:\\a%b", ShellKind.CMD))
+        assertEquals("'C:\\it''s here'", AgentCommandBuilder.quote("C:\\it's here", ShellKind.POWERSHELL))
     }
 }

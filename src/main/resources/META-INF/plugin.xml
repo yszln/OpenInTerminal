@@ -1,5 +1,5 @@
 ﻿<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
-<idea-plugin>
+<idea-plugin require-restart="false">
     <!-- Unique identifier of the plugin. It should be FQN. It cannot be changed between the plugin versions. -->
     <id>com.yszln.OpenInTerminal.OpenInTerminal</id>
 
@@ -14,8 +14,10 @@
          Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-description -->
     <description><![CDATA[
         Right-click any file or folder in the project tree or editor to open a new cmd or PowerShell window
-        in that location and start a terminal AI agent such as Kiro CLI, Claude Code, Codex or Gemini CLI.
-        The selected files and folders can be passed to the agent as @path references, and this can be turned off.
+        at the project root and start a terminal AI agent such as Kiro CLI, Claude Code, Codex or Gemini CLI.
+        Uses Windows Terminal when available, with a console window as fallback.
+        Optionally prefill selected files and subfolders as @path references. Press Enter to send.
+        Prefilling is on by default and always excludes the project root.
         Agents are configured in Settings | Tools | OpenInTerminal.
         <br>Windows only. Compatible with IntelliJ IDEA and Android Studio.
         ]]></description>
@@ -45,7 +47,7 @@
         <group id="OpenInTerminal.AgentGroup"
                class="com.yszln.openinterminal.OpenAgentActionGroup"
                text="Open Agent in Terminal"
-               description="Open a terminal agent in the selected folder"
+               description="Open a terminal agent at the project root"
                popup="true">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>

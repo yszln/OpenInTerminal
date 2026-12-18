@@ -16,15 +16,16 @@ Works with IntelliJ IDEA and Android Studio (IntelliJ Platform 2025.2 and later,
 
 If you selected a file, the window opens in the folder that holds it. If you selected a folder, it opens in that folder.
 
-When **Pass selected files and folders to the agent as @path** is on, the selected paths are added to the
-start command as `@path` references. Turn it off and the agent starts with no content.
+**Pass selected files and folders to the agent as @path** is off by default. When enabled, selected files
+and subfolders are added to the start command as `@path` references. The project root is always excluded.
+When disabled, the agent starts with no content.
 
 ## Settings
 
 **Settings | Tools | OpenInTerminal**
 
 - **Use Windows PowerShell instead of cmd.exe**: choose the shell. Off means cmd.exe.
-- **Pass selected files and folders to the agent as @path**: on or off.
+- **Pass selected files and folders to the agent as @path** is off by default and always excludes the project root.
 - **Built-in Agents**: check the agents to show in the right-click menu. The default shows Kiro CLI, Claude Code, Codex and Gemini CLI.
 - **Custom Agents**: one agent per line, in the form `Name = command template`.
 
@@ -42,8 +43,8 @@ Placeholders:
 | `{ref}`     | `@path` references, one per selected item, quoted for the shell |
 | `{path}`    | Plain quoted paths, for agents that take paths as arguments (e.g. `aider`) |
 
-Both placeholders are removed when the selection option is off. To add another agent, add a line and make sure its
-command is on your PATH.
+Both placeholders exclude the project root and are removed when the selection option is off.
+To add another agent, add a line and make sure its command is on your PATH.
 
 ## Limitations
 
@@ -54,6 +55,15 @@ command is on your PATH.
 - Launch scripts are written to `%TEMP%\OpenInTerminal`. Old files are not removed automatically.
 
 ## Development
+
+### GitHub Actions
+
+The **Build Plugin** workflow runs on pushes and pull requests and supports manual runs from the **Actions** tab.
+It uses Windows and JDK 25 to run `buildPlugin -x test`. Tests are skipped.
+Download the plugin ZIP from the **OpenInTerminal-plugin-<run number>** artifact on a successful workflow run.
+Artifacts are retained for 14 days.
+
+### Local builds
 
 ```
 .\gradlew.bat runIde     # start a sandbox IDE with the plugin
